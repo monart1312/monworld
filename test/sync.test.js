@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFakeServer, memoryStorage } from './fake-remote.js';
+import { createFakeServer, memoryStorage } from '../js/demo-remote.js';
 import { SyncEngine } from '../js/sync.js';
 
 const TABLES = ['mw_tasks'];
