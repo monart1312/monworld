@@ -5,7 +5,7 @@ import { renderHoy } from './views/hoy.js';
 import { renderProyectos } from './views/proyectos.js';
 import { renderYo } from './views/yo.js';
 
-export const APP_BUILD = '0.1.0';
+export const APP_BUILD = '0.1.1';
 const TABLES = ['mw_tasks', 'mw_events', 'mw_projects', 'mw_milestones', 'mw_missions', 'mw_inbox', 'mw_settings'];
 const TABS = [
   { id: 'hoy', label: 'Hoy', icon: '◐' },
@@ -130,11 +130,12 @@ function renderLogin(data) {
   const root = document.getElementById('app');
   let email = localStorage.getItem('mw-email') || 'cosascosaspropias@gmail.com';
   const mailIn = h('input', { class: 'field', type: 'email', value: email, autocomplete: 'email', 'aria-label': 'Email' });
-  const codeIn = h('input', { class: 'field code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '······', 'aria-label': 'Código de 6 dígitos' });
+  const codeIn = h('input', { class: 'field code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, placeholder: '········', 'aria-label': 'Código del email' });
+  codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.replace(/\D/g, ''); });
   const msg = h('p', { class: 'muted', role: 'status' });
   const step2 = h('div', { class: 'login-step', hidden: true }, h('p', {}, 'Te he enviado un código. Escríbelo aquí:'), codeIn,
     h('button', { class: 'btn primary block', onclick: async () => {
-      try { msg.textContent = 'Comprobando…'; const s = await data.verifyCode(email, codeIn.value.trim()); boot(data, s); }
+      try { msg.textContent = 'Comprobando…'; const s = await data.verifyCode(email, codeIn.value.replace(/\D/g, '')); boot(data, s); }
       catch (e) { msg.textContent = 'Código incorrecto o caducado. Pide otro.'; }
     } }, 'Entrar'));
   const step1 = h('div', { class: 'login-step' }, mailIn,

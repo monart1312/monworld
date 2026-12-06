@@ -254,7 +254,7 @@ a { color: inherit; text-decoration: none; }
 .field { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border-radius: var(--r-sm); border: 2px solid var(--line); background: var(--ink); }
 .field:focus { border-color: var(--acid); outline: none; }
 .field.notes { min-height: 44px; resize: vertical; font-size: 15px; background: transparent; }
-.field.code { font: 700 28px var(--f-mono); letter-spacing: .4em; text-align: center; }
+.field.code { font: 700 26px var(--f-mono); letter-spacing: .25em; text-align: center; }
 select.field { appearance: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .chip { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--line); background: transparent; font-weight: 700; cursor: pointer; }
