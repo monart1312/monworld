@@ -1,0 +1,6 @@
+test
+node_modules
+.git
+wrangler.jsonc
+package.json
+README.md
