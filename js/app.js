@@ -1,110 +1,136 @@
-// MONWORLD · arranque, navegación, captura global y login.
-import { h, toast, sheet, wordmark, globe, today, addDays, AREAS } from './ui.js';
+// MONWORLD v2 · arranque, rutas, navegación, completar (con XP y repetición) y login.
+import { h, icon, toast, wordmark, globe, addDays, AREAS } from './ui.js';
 import { makeModel } from './model.js';
 import { renderHoy } from './views/hoy.js';
-import { renderProyectos } from './views/proyectos.js';
-import { renderYo } from './views/yo.js';
+import { renderCalendario } from './views/calendario.js';
+import { renderProyectos, renderProyecto } from './views/proyectos.js';
+import { renderBandeja } from './views/bandeja.js';
+import { renderRevision } from './views/revision.js';
+import { openCapture } from './views/capture.js';
 
-export const APP_BUILD = '0.1.1';
+export const APP_BUILD = '2.0.0-beta';
 const TABLES = ['mw_tasks', 'mw_events', 'mw_projects', 'mw_milestones', 'mw_missions', 'mw_inbox', 'mw_settings'];
-const TABS = [
-  { id: 'hoy', label: 'Hoy', icon: '◐' },
-  { id: 'proyectos', label: 'Proyectos', icon: '▦' },
-  { id: 'yo', label: 'Yo', icon: '●' },
-];
-const VIEWS = { hoy: renderHoy, proyectos: renderProyectos, yo: renderYo };
-const DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO = new URLSearchParams(location.search).has('demo') || window.MW_DEMO === true;
 
-export const app = { model: null, user: null, state: { cal: 'dia', day: today(), project: null }, demo: DEMO };
+export const app = { model: null, user: null, state: {}, demo: DEMO };
 
-// ---------- acciones comunes ----------
-export async function toggleTask(t) {
-  const done = !t.done;
-  await app.model.engine.update('mw_tasks', t.id, { done, done_at: done ? new Date().toISOString() : null });
-  if (done) {
-    juice();
-    toast('Hecho ✓', { action: 'Deshacer', onAction: () => app.model.engine.update('mw_tasks', t.id, { done: false, done_at: null }) });
+// ---------- rutas ----------
+function route() {
+  const [a, b] = location.hash.slice(1).split('/');
+  switch (a) {
+    case 'calendario': return { tab: 'calendario', view: renderCalendario };
+    case 'proyectos': return { tab: 'proyectos', view: renderProyectos };
+    case 'proyecto': return { tab: 'proyectos', view: () => renderProyecto(b), key: 'proyecto/' + b };
+    case 'bandeja': return { tab: 'bandeja', view: () => renderBandeja(b || ''), key: 'bandeja/' + (b || '') };
+    case 'revision': return { tab: 'revision', view: renderRevision };
+    default: return { tab: 'hoy', view: renderHoy };
   }
 }
+export function go(path) { if (location.hash.slice(1) !== path) location.hash = path; else render(); }
 
-function juice() {
-  document.body.classList.remove('juice');
-  void document.body.offsetWidth;
-  document.body.classList.add('juice');
-  navigator.vibrate?.(12);
+// ---------- acciones ----------
+export async function toggleTask(t) {
+  const m = app.model, e = m.engine;
+  const done = !t.done;
+  await e.update('mw_tasks', t.id, { done, done_at: done ? new Date().toISOString() : null });
+  if (!done) return;
+  juice();
+  m.addXp({ kind: 'task', estimate_min: t.estimate_min });
+  let undoNext = null;
+  if (t.repeat && t.due_date) {
+    const row = await e.create('mw_tasks', { ...strip(t), done: false, done_at: null, due_date: nextDate(t.due_date, t.repeat),
+      checklist: (t.checklist || []).map((c) => ({ ...c, done: false })), created_at: new Date().toISOString() });
+    undoNext = row.id;
+  }
+  toast(t.repeat ? 'Hecho ✓ · la siguiente ya está programada' : `Hecho ✓ +${(t.estimate_min || 0) >= 60 ? 25 : 10} XP`, {
+    action: 'Deshacer', onAction: () => { e.update('mw_tasks', t.id, { done: false, done_at: null }); if (undoNext) e.remove('mw_tasks', undoNext); } });
+}
+const strip = ({ id, updated_at, user_id, ...rest }) => rest;
+function nextDate(d, rule) {
+  if (rule === 'weekly') return addDays(d, 7);
+  if (rule === 'weekdays') { let x = addDays(d, 1); while ([0, 6].includes(new Date(x + 'T12:00').getDay())) x = addDays(x, 1); return x; }
+  if (rule === 'monthly') { const [y, mo, da] = d.split('-').map(Number); const n = new Date(y, mo, da); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
+  return addDays(d, 1);
 }
 
-// ---------- captura "+" ----------
-export function openCapture(preset = {}) {
-  let area = preset.area || 'clientes', when = preset.date ?? today(), isIdea = false;
-  const input = h('textarea', { class: 'cap-input', rows: 2, placeholder: '¿Qué tienes en la cabeza?', 'aria-label': 'Texto' });
-  const time = h('input', { type: 'time', class: 'field', 'aria-label': 'Hora (opcional)' });
-  const dateIn = h('input', { type: 'date', class: 'field', value: when || '', 'aria-label': 'Fecha' });
-  const chips = (opts, get, set) => h('div', { class: 'chips' }, opts.map(([v, label]) =>
-    h('button', { type: 'button', class: 'chip' + (get() === v ? ' on' : ''), 'aria-pressed': String(get() === v),
-      onclick: (e) => { set(v); [...e.currentTarget.parentNode.children].forEach((c) => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); } }, label)));
-  const taskFields = h('div', { class: 'cap-fields' },
-    h('div', { class: 'cap-row' }, h('span', { class: 'lbl' }, 'Área'),
-      chips(Object.entries(AREAS).map(([k, v]) => [k, v.label]), () => area, (v) => (area = v))),
-    h('div', { class: 'cap-row' }, h('span', { class: 'lbl' }, 'Cuándo'),
-      chips([[today(), 'Hoy'], [addDays(today(), 1), 'Mañana'], ['', 'Sin fecha']], () => when, (v) => { when = v; dateIn.value = v; })),
-    h('div', { class: 'cap-row two' }, dateIn, time));
-  const ideaToggle = h('label', { class: 'idea-toggle' },
-    h('input', { type: 'checkbox', onchange: (e) => { isIdea = e.target.checked; taskFields.hidden = isIdea; } }),
-    h('span', {}, '💡 Es una idea (va a la bandeja, no al plan)'));
-  const save = async () => {
-    const text = input.value.trim();
-    if (!text) { input.focus(); return false; }
-    const e = app.model.engine;
-    if (isIdea) {
-      await e.create('mw_inbox', { text, source: 'app', created_at: new Date().toISOString() });
-      toast('Idea guardada en la bandeja');
-    } else {
-      await e.create('mw_tasks', { name: text, area, prio: 'media', due_date: dateIn.value || null, due_time: time.value || null, created_at: new Date().toISOString() });
-      toast('Apuntado');
-    }
-  };
-  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { save().then((r) => r !== false && s.close()); } });
-  const s = sheet('Capturar', h('div', { class: 'cap' }, input, ideaToggle, taskFields), {
-    actions: [{ label: 'Guardar', kind: 'primary', run: save }],
-  });
+export async function completeMilestone(x) {
+  const m = app.model;
+  await m.engine.update('mw_milestones', x.id, { done: !x.done, done_at: x.done ? null : new Date().toISOString() });
+  if (!x.done) { m.addXp({ kind: 'milestone' }); juice(true); toast('Hito conseguido 🏁 +50 XP'); }
+}
+
+function juice(big) {
+  document.body.classList.remove('juice', 'juice-big'); void document.body.offsetWidth;
+  document.body.classList.add(big ? 'juice-big' : 'juice');
+  navigator.vibrate?.(big ? [12, 40, 12] : 12);
 }
 
 // ---------- shell ----------
-function navItems(cls) {
-  return TABS.map((t) => h('a', { class: cls + '-item', href: '#' + t.id, 'data-tab': t.id },
-    h('span', { class: 'nav-ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'nav-lbl' }, t.label)));
+function sideLink(href, ic, label, count, key) {
+  return h('a', { class: 'side-item', href: '#' + href, 'data-key': key || href }, icon(ic, 18), h('span', { class: 'nav-lbl' }, label), count ? h('span', { class: 'side-n' }, count) : null);
 }
 
 function buildShell() {
-  const root = document.getElementById('app');
-  root.replaceChildren(
-    h('nav', { class: 'nav-side', 'aria-label': 'Principal' },
-      h('a', { class: 'brand', href: '#hoy' }, wordmark()),
-      h('a', { class: 'brand-mini', href: '#hoy', 'aria-label': 'MONWORLD' }, globe(30)),
-      h('button', { class: 'btn primary cap-btn', onclick: () => openCapture(), 'aria-label': 'Capturar' },
-        h('span', { 'aria-hidden': 'true' }, '+'), h('span', { class: 'nav-lbl' }, 'Capturar')),
-      h('div', { class: 'nav-list' }, navItems('side')),
-      h('div', { class: 'sync-pill', id: 'sync-pill', role: 'status' })),
+  document.getElementById('app').replaceChildren(
+    h('nav', { class: 'nav-side', 'aria-label': 'Principal', id: 'side' }),
     h('main', { id: 'main', tabindex: '-1' }),
-    h('aside', { id: 'detail', class: 'detail', hidden: true }),
-    h('button', { class: 'fab', onclick: () => openCapture(), 'aria-label': 'Capturar' }, '+'),
-    h('nav', { class: 'nav-bottom', 'aria-label': 'Principal' }, navItems('bottom')),
-  );
+    h('nav', { class: 'nav-bottom', 'aria-label': 'Principal' },
+      bottomItem('hoy', 'hoy', 'Hoy'), bottomItem('calendario', 'cal', 'Calendario'),
+      h('button', { class: 'bottom-cap', 'aria-label': 'Capturar', onclick: () => openCapture() }, icon('plus', 26)),
+      bottomItem('proyectos', 'proj', 'Proyectos'), bottomItem('bandeja', 'inbox', 'Bandeja')));
+}
+function bottomItem(tab, ic, label) {
+  return h('a', { class: 'bottom-item', href: '#' + tab, 'data-tab': tab }, h('span', { class: 'bi-ic' }, icon(ic, 22), h('i', { class: 'bi-badge', 'data-badge': tab, hidden: true })), h('span', { class: 'nav-lbl' }, label));
 }
 
-function currentTab() { const t = location.hash.slice(1); return VIEWS[t] ? t : 'hoy'; }
+function renderSide() {
+  const m = app.model, c = m.counts();
+  const el = document.getElementById('side'); if (!el) return;
+  const active = m.projects().filter((p) => ['now', 'next'].includes(p.status));
+  el.replaceChildren(
+    h('a', { class: 'brand', href: '#hoy' }, wordmark()),
+    h('a', { class: 'brand-mini', href: '#hoy', 'aria-label': 'MONWORLD' }, globe(30)),
+    h('button', { class: 'btn primary cap-btn', onclick: () => openCapture(), 'aria-label': 'Capturar (N)' }, icon('plus', 20), h('span', { class: 'nav-lbl' }, 'Capturar'), h('kbd', {}, 'N')),
+    h('div', { class: 'nav-list' },
+      sideLink('bandeja', 'inbox', 'Bandeja', c.inbox, 'bandeja/'),
+      sideLink('hoy', 'hoy', 'Hoy', c.today),
+      sideLink('bandeja/proximo', 'upcoming', 'Próximo'),
+      sideLink('calendario', 'cal', 'Calendario'),
+      sideLink('bandeja/cuando', 'anytime', 'Cuando sea'),
+      sideLink('bandeja/algun', 'someday', 'Algún día'),
+      sideLink('bandeja/registro', 'logbook', 'Registro'),
+      sideLink('revision', 'review', 'Revisión'),
+      sideLink('proyectos', 'proj', 'Proyectos', 0, 'proyectos-rail')),
+    h('div', { class: 'side-projects' },
+      h('a', { class: 'side-h', href: '#proyectos' }, 'Proyectos'),
+      Object.entries(AREAS).map(([k, a]) => {
+        const ps = active.filter((p) => p.area === k);
+        return ps.length ? h('div', { class: 'side-area' }, h('p', { class: 'side-area-t' }, a.label),
+          ps.map((p) => h('a', { class: 'side-proj', href: '#proyecto/' + p.id, 'data-key': 'proyecto/' + p.id, style: { '--area': a.color } },
+            h('i', { class: 'hdot ' + m.health(p).key }), h('span', { class: 'nav-lbl' }, p.name)))) : null;
+      })),
+    h('div', { class: 'sync-pill', id: 'sync-pill', role: 'status' }));
+}
 
 let raf = 0;
 export function render() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
-    const tab = currentTab();
-    document.body.dataset.tab = tab;
-    document.querySelectorAll('[data-tab]').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
+    const r = route(), hash = location.hash.slice(1) || 'hoy';
+    document.body.dataset.tab = r.tab;
+    renderSide();
+    document.querySelectorAll('.side-item, .side-proj').forEach((a) => {
+      const k = a.dataset.key;
+      const on = k === hash || (k === 'bandeja/' && hash === 'bandeja') || (k === 'proyectos-rail' && r.tab === 'proyectos');
+      a.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+    document.querySelectorAll('.bottom-item').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === r.tab ? 'page' : 'false'));
+    const c = app.model.counts();
+    document.querySelectorAll('[data-badge]').forEach((b) => { const n = b.dataset.badge === 'bandeja' ? c.inbox : 0; b.textContent = n || ''; b.hidden = !n; });
     const main = document.getElementById('main');
-    const y = main.scrollTop;
-    main.replaceChildren(VIEWS[tab](app));
+    const key = r.key || r.tab, y = main.dataset.key === key ? main.scrollTop : 0;
+    main.dataset.key = key;
+    main.replaceChildren(r.view());
     main.scrollTop = y;
     renderSync();
     document.body.setAttribute('data-ready', '');
@@ -114,15 +140,19 @@ export function render() {
 function renderSync() {
   const e = app.model.engine, el = document.getElementById('sync-pill');
   if (!el) return;
-  const map = { idle: ['ok', 'Sincronizado'], syncing: ['busy', 'Sincronizando…'], offline: ['off', 'Sin conexión · guardado aquí'], error: ['err', 'Reintentando…'] };
+  const map = { idle: ['ok', app.demo ? 'Prototipo · copia de tus datos' : 'Sincronizado'], syncing: ['busy', 'Sincronizando…'], offline: ['off', 'Sin conexión · guardado aquí'], error: ['err', 'Reintentando…'] };
   const [cls, txt] = map[e.status] || map.idle;
   el.className = 'sync-pill ' + cls;
-  el.textContent = txt + (e.pending() ? ` · ${e.pending()} pendiente${e.pending() > 1 ? 's' : ''}` : '');
+  el.textContent = txt + (e.pending() && !app.demo ? ` · ${e.pending()}` : '');
 }
 
+let lastLayout = null;
 function layoutMode() {
   const w = innerWidth;
-  document.body.dataset.layout = w < 768 ? 'mobile' : w < 1024 ? 'rail' : 'wide';
+  const l = w < 768 ? 'mobile' : w < 1024 ? 'rail' : 'wide';
+  document.body.dataset.layout = l;
+  if (lastLayout && lastLayout !== l && app.model) render();
+  lastLayout = l;
 }
 
 // ---------- login ----------
@@ -136,7 +166,7 @@ function renderLogin(data) {
   const step2 = h('div', { class: 'login-step', hidden: true }, h('p', {}, 'Te he enviado un código. Escríbelo aquí:'), codeIn,
     h('button', { class: 'btn primary block', onclick: async () => {
       try { msg.textContent = 'Comprobando…'; const s = await data.verifyCode(email, codeIn.value.replace(/\D/g, '')); boot(data, s); }
-      catch (e) { msg.textContent = 'Código incorrecto o caducado. Pide otro.'; }
+      catch { msg.textContent = 'Código incorrecto o caducado. Pide otro.'; }
     } }, 'Entrar'));
   const step1 = h('div', { class: 'login-step' }, mailIn,
     h('button', { class: 'btn primary block', onclick: async () => {
@@ -152,14 +182,14 @@ function renderLogin(data) {
 
 async function boot(data, session) {
   app.user = session.user;
-  const engine = await data.startSync(session);
-  start(engine);
+  start(await data.startSync(session));
 }
 
 function start(engine) {
   app.model = makeModel(engine);
   buildShell();
-  engine.onChange(render);
+  // No repintar mientras escribes en una ficha (para no perder el foco)
+  engine.onChange(() => { if (!document.activeElement?.closest?.('.sheet-wrap') || document.activeElement.type === 'checkbox') render(); });
   render();
 }
 
@@ -167,16 +197,17 @@ function start(engine) {
 async function main() {
   layoutMode();
   addEventListener('resize', layoutMode);
-  addEventListener('hashchange', () => { app.state.project = null; render(); });
+  addEventListener('hashchange', render);
+  addEventListener('sheetclose', () => app.model && render());
   addEventListener('keydown', (e) => {
-    if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector('.sheet-wrap')) {
-      e.preventDefault(); openCapture();
-    }
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.querySelector('.sheet-wrap') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const keys = { n: () => openCapture(), 1: () => go('hoy'), 2: () => go('calendario'), 3: () => go('proyectos'), 4: () => go('bandeja'), 5: () => go('revision') };
+    if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
   });
   if (DEMO) {
-    const { demoEngine } = await import('./demo.js');
-    app.user = { email: 'demo@monworld' };
-    start(await demoEngine(TABLES));
+    const [{ demoEngine }, { DEMO: data }] = await Promise.all([import('./demo.js'), import('./demo-data.js')]);
+    app.user = { email: 'Prototipo con una copia de tus datos' };
+    start(await demoEngine(TABLES, data));
     return;
   }
   const data = await import('./data.js');

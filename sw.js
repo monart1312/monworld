@@ -1,7 +1,8 @@
 // MONWORLD service worker: la app abre sin conexión (los datos ya viven en IndexedDB).
-const CACHE = 'mw-v0.1.1';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/ui.js', 'js/model.js', 'js/sync.js', 'js/store.js',
-  'js/data.js', 'js/remote-supabase.js', 'js/views/hoy.js', 'js/views/proyectos.js', 'js/views/yo.js', 'manifest.webmanifest', 'img/icon.svg'];
+const CACHE = 'mw-v2.0.0';
+const SHELL = ['./', 'index.html', 'css/main.css', 'js/app.js', 'js/ui.js', 'js/model.js', 'js/logic.js', 'js/nlp.js', 'js/sync.js', 'js/store.js',
+  'js/data.js', 'js/remote-supabase.js', 'js/views/hoy.js', 'js/views/calendario.js', 'js/views/proyectos.js', 'js/views/bandeja.js',
+  'js/views/revision.js', 'js/views/task.js', 'js/views/capture.js', 'js/views/timegrid.js', 'js/views/rows.js', 'manifest.webmanifest', 'img/icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));

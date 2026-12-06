@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIDTHS = [(360, 740), (390, 844), (768, 1024), (1024, 768), (1440, 900)]
-TABS = ['hoy', 'proyectos', 'yo']
+TABS = ['hoy', 'calendario', 'cal:dia', 'cal:mes', 'proyectos', 'proyecto/p_bingo_despins', 'proyecto/p_admin_dic',
+        'bandeja', 'bandeja/proximo', 'bandeja/cuando', 'bandeja/algun', 'bandeja/registro', 'revision', 'modal:capture', 'modal:task']
 
 CHECK_JS = r"""
 () => {
@@ -38,6 +39,7 @@ NAV_JS = r"""
 TOUCH_JS = r"""
 () => [...document.querySelectorAll('button, a, [role=button], input[type=checkbox]')]
   .filter(e => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]'); })
+  .filter(e => !e.matches('.blk-check'))  /* zona táctil ampliada con ::after (44px) */
   .filter(e => { const r = e.getBoundingClientRect(); return r.height < 44 && r.width < 44; })
   .map(e => (e.getAttribute('aria-label') || e.textContent || e.className).trim().slice(0, 30)).slice(0, 10)
 """
@@ -68,17 +70,29 @@ def main():
                                const r = document.createRange(); r.selectNodeContents(e); return e.children.length === 0 && r.getClientRects().length > 1 && !e.textContent.trim().includes(' '); })
                 .map(e => e.textContent.trim())"""):
                 fails.append(f'{w}px: palabra partida «{lbl}»')
-            if not pg.evaluate("() => getComputedStyle(document.querySelector('.ahora')).getPropertyValue('--area').trim()"):
+            if not pg.evaluate("() => { const a = document.querySelector('.ahora'); return !a || a.classList.contains('empty') || getComputedStyle(a).getPropertyValue('--area').trim(); }"):
                 fails.append(f'{w}px: color de área no aplicado')
             expect_bottom = w < 768
             if nav['bottom'] != expect_bottom: fails.append(f'{w}px barra inferior={nav["bottom"]}')
             if nav['side'] == expect_bottom: fails.append(f'{w}px barra lateral={nav["side"]}')
             for tab in TABS:
-                pg.evaluate(f"location.hash = '#{tab}'"); pg.wait_for_timeout(150)
+                pg.keyboard.press('Escape')
+                if tab.startswith('cal:'):
+                    pg.evaluate("location.hash = '#calendario'"); pg.wait_for_timeout(120)
+                    pg.click(f".seg-btn:text-is('{ {'dia':'Día','mes':'Mes'}[tab[4:]] }')"); pg.wait_for_timeout(150)
+                elif tab == 'modal:capture':
+                    pg.evaluate("location.hash = '#hoy'"); pg.wait_for_timeout(120)
+                    pg.click('.bottom-cap' if w < 768 else '.cap-btn'); pg.wait_for_timeout(100)
+                    pg.keyboard.type('Llamar a ASICS mañana 17:30 1h #bingo !alta'); pg.wait_for_timeout(120)
+                elif tab == 'modal:task':
+                    pg.evaluate("location.hash = '#proyecto/p_admin_dic'"); pg.wait_for_timeout(150)
+                    pg.click('.trow-main >> nth=0'); pg.wait_for_timeout(200)
+                else:
+                    pg.evaluate(f"location.hash = '#{tab}'"); pg.wait_for_timeout(150)
                 for msg in pg.evaluate(CHECK_JS): fails.append(f'{w}px #{tab}: {msg}')
                 if w < 768:
                     for t in pg.evaluate(TOUCH_JS): fails.append(f'{w}px #{tab}: botón pequeño «{t}»')
-                pg.screenshot(path=f'/tmp/mw_{w}_{tab}.png', full_page=False)
+                pg.screenshot(path=f"/tmp/mw_{w}_{tab.replace('/','_').replace(':','_')}.png", full_page=False)
             fails += [f'{w}px error JS: {e}' for e in errs]
             pg.close()
         b.close()
