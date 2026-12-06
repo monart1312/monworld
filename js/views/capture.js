@@ -1,5 +1,5 @@
 // Captura rápida en lenguaje natural: escribes como hablas y se resalta lo que entiende.
-import { h, icon, sheet, toast, relDate, AREAS, fmtMin } from '../ui.js';
+import { h, icon, sheet, toast, relDate, today, AREAS, fmtMin } from '../ui.js';
 import { parseCapture } from '../nlp.js';
 import { app } from '../app.js';
 
@@ -65,7 +65,7 @@ export function openCapture(preset = {}) {
     const p = parsed.projectId && m.project(parsed.projectId);
     const area = parsed.area || p?.area || preset.area || 'clientes';
     if (kind === 'event') {
-      await e.create('mw_events', { name: parsed.title, date: parsed.date || preset.date || new Date().toISOString().slice(0, 10), time: parsed.time || null, duration_min: parsed.duration || (parsed.time ? 60 : null), area, created_at: new Date().toISOString() });
+      await e.create('mw_events', { name: parsed.title, date: parsed.date || preset.date || today(), time: parsed.time || null, duration_min: parsed.duration || (parsed.time ? 60 : null), area, created_at: new Date().toISOString() });
       toast(`Cita creada · ${relDate(parsed.date || preset.date)}${parsed.time ? ' ' + parsed.time : ''}`);
     } else {
       const list = parsed.list || (parsed.date ? null : (preset.list || 'inbox'));
