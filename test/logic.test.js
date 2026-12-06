@@ -50,6 +50,9 @@ test('carga del día: suma bloques y estimaciones, avisa si te pasas', () => {
   assert.equal(L.state, 'ok');
   assert.equal(dayLoad([{ due_date: TODAY, estimate_min: 800 }], [], TODAY, { target: 600, max: 720 }).state, 'over');
   assert.equal(dayLoad([{ due_date: TODAY, estimate_min: 200 }], [], TODAY, { target: 600, max: 720 }).state, 'light');
+  // finde: poco trabajo no es "ligero", es lo normal
+  const W = dayLoad([{ due_date: TODAY, estimate_min: 60 }], [], TODAY, { target: 180, max: 360, weekend: true });
+  assert.equal(W.state, 'ok'); assert.equal(W.weekend, true);
 });
 
 test('bloques que se solapan van en carriles', () => {

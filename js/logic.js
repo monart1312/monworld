@@ -107,13 +107,13 @@ export function layoutLanes(items) {
 
 // ---------- carga del día ----------
 export const DEFAULT_TASK_MIN = 30;
-export function dayLoad(tasks, events, day, { target = 600, max = 720 } = {}) {
+export function dayLoad(tasks, events, day, { target = 600, max = 720, weekend = false } = {}) {
   const ts = tasks.filter((t) => t.due_date === day);
   let planned = 0, done = 0;
   for (const t of ts) { const m = t.estimate_min || DEFAULT_TASK_MIN; planned += m; if (t.done) done += m; }
   for (const e of events) if (e.time && (e.duration_min || 0) > 0 && occursOn(e, day) && !e.free) planned += e.duration_min;
   const state = planned > max ? 'over' : planned < target * 0.5 ? 'light' : 'ok';
-  return { planned, done, target, max, state };
+  return { planned, done, target, max, state: weekend && state === 'light' ? 'ok' : state, weekend };
 }
 
 // ---------- juego discreto ----------

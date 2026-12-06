@@ -49,6 +49,12 @@ export function makeModel(engine) {
     },
     load(day) {
       const tg = m.settings('prefs') || {};
+      // Sábado y domingo: poco trabajo, salvo finde de trabajo acordado (weekend_work:<fecha>)
+      const wd = new Date(day + 'T12:00').getDay();
+      if (wd === 0 || wd === 6) {
+        const agreed = m.settings('weekend_work:' + day)?.minutes;
+        return dayLoad(m.tasks(), m.events(), day, { target: agreed || 180, max: agreed ? Math.round(agreed * 1.2) : 360, weekend: !agreed });
+      }
       return dayLoad(m.tasks(), m.events(), day, { target: tg.target_min || 600, max: tg.max_min || 720 });
     },
     ahora(skip = new Set()) {

@@ -60,7 +60,8 @@ function tutorCard(m, d) {
 function loadBar(m, d) {
   const L = m.load(d);
   const pct = (x) => Math.min(100, (x / L.max) * 100) + '%';
-  const msg = L.state === 'over' ? `Te pasas ${fmtMin(L.planned - L.max)} del máximo` : L.state === 'light' ? `Día ligero: hay hueco para ${fmtMin(L.target - L.planned)} más` : 'Día bien cargado';
+  const msg = L.weekend ? (L.planned > L.max ? `Finde: te pasas ${fmtMin(L.planned - L.max)}` : 'Finde: poco trabajo, toca descansar')
+    : L.state === 'over' ? `Te pasas ${fmtMin(L.planned - L.max)} del máximo` : L.state === 'light' ? `Día ligero: hay hueco para ${fmtMin(L.target - L.planned)} más` : 'Día bien cargado';
   return h('section', { class: 'load ' + L.state, 'aria-label': 'Carga del día' },
     h('div', { class: 'load-top' },
       h('span', {}, h('b', {}, fmtMin(L.planned)), ' planificadas · ', h('b', {}, fmtMin(L.done)), ' hechas'),
