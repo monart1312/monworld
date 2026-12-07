@@ -55,7 +55,8 @@ function tutorCard(m, d) {
       h('p', { class: 'eyebrow' }, 'Tu tutor'),
       plan && h('p', { class: 'tutor-t' }, plan.summary),
       plan && h('p', { class: 'muted sm' }, `${plan.blocks} bloques planificados · ${fmtMin(plan.minutes)}`),
-      close && h('p', { class: 'muted sm' }, 'Cierre de ayer: ', close.note)));
+      close && h('p', { class: 'muted sm' }, 'Cierre de ayer: ', close.note),
+      Array.isArray(plan?.questions) && plan.questions.length ? h('ul', { class: 'wp-q' }, plan.questions.map((q) => h('li', {}, q))) : null));
 }
 
 function loadBar(m, d) {
