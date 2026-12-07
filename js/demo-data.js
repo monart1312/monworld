@@ -1,4 +1,5 @@
 // Copia de los datos reales de Sergi (6 dic 2026) para el prototipo v2. Sin datos médicos.
+const _d = new Date(); const TODAY = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
 const T = (id, name, area, o = {}) => ({ id, name, area, prio: 'media', done: false, ...o });
 
 export const DEMO = {
@@ -111,8 +112,9 @@ export const DEMO = {
     { id: 'mis_3', week: '2026-11-30', position: 3, name: 'Reconectar el conector de Gmail', area: 'vida', done: true },
   ],
   mw_settings: [
-    { id: 'tutor_plan:2026-12-06', value: { title: 'Plan del tutor', summary: 'Domingo tranquilo: bingo por la mañana y papeleo corto por la tarde-noche.', blocks: 7, minutes: 300, moved: [] } },
+    { id: 'tutor_plan:' + TODAY, value: { quote: 'Lo que hacemos cada día importa más que lo que hacemos de vez en cuando.', author: 'Gretchen Rubin', title: 'Plan del tutor', summary: 'Domingo tranquilo: bingo por la mañana y papeleo corto por la tarde-noche.', blocks: 7, minutes: 300, moved: [] } },
     { id: 'tutor_close:2026-12-05', value: { moved: ['tut_20261205_3'], note: '1 bloque de bingo pasó a mañana (lunes 9:30).' } },
     { id: 'game', value: { xp: 1840 } },
+    { id: 'week_plan:2026-11-30', value: { summary: 'Semana de bingo y papeleo: cerrar el panel antes del viernes.', days: [{ day: 'lunes', focus: 'Bingo + banco' }, { day: 'martes', focus: 'Oficina hasta las 16 · bingo por la tarde' }], questions: ['¿Trabajamos el sábado 2 h para el FOOH o lo dejamos en pausa?'] } },
   ],
 };

@@ -49,6 +49,7 @@ function tutorCard(m, d) {
   const close = m.settings('tutor_close:' + addDays(d, -1));
   if (!plan && !close) return null;
   return h('section', { class: 'tutor' },
+    plan?.quote && h('blockquote', { class: 'quote' }, h('p', {}, '“', plan.quote, '”'), plan.author && h('cite', {}, '— ', plan.author)),
     h('span', { class: 'tutor-ic' }, icon('tutor', 22)),
     h('div', { class: 'min0' },
       h('p', { class: 'eyebrow' }, 'Tu tutor'),

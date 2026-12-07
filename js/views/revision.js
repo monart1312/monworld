@@ -45,6 +45,7 @@ export function renderRevision() {
             h('span', { class: 'bar-d' }, dayShort(d)));
         })),
       h('div', { class: 'legend' }, Object.values(AREAS).map((a) => h('span', {}, h('i', { style: { background: a.color } }), a.label)))),
+    weekPlanCard(m, mon),
     h('section', { class: 'card' },
       h('div', { class: 'row-head' }, h('h2', { class: 'group-title' }, 'Misiones de la semana'), h('span', { class: 'muted sm' }, `${missions.filter((x) => x.done).length}/${missions.length}`)),
       h('p', { class: 'hint' }, 'Las 3–5 cosas que harían que esta semana haya valido la pena. Las no hechas pasan a la siguiente.'),
@@ -82,4 +83,15 @@ function addMission(m, week, missions) {
     if (!inp.value.trim()) return false;
     await m.engine.create('mw_missions', { week, name: inp.value.trim(), area: area.value, position: missions.length + 1, done: false });
   } }] });
+}
+
+// Plan de la semana que deja el tutor (mw_settings 'week_plan:<lunes>')
+function weekPlanCard(m, mon) {
+  const wp = m.settings('week_plan:' + mon);
+  if (!wp) return null;
+  return h('section', { class: 'card week-plan' },
+    h('div', { class: 'row-head' }, h('h2', { class: 'group-title' }, icon('tutor', 18), 'Plan de la semana'), h('button', { class: 'btn ghost sm', onclick: () => go('calendario') }, 'Ver en el calendario')),
+    wp.summary && h('p', { class: 'tutor-t' }, wp.summary),
+    Array.isArray(wp.days) && h('ul', { class: 'wp-days' }, wp.days.map((x) => h('li', {}, h('b', {}, x.day), h('span', {}, x.focus)))),
+    Array.isArray(wp.questions) && wp.questions.length ? h('div', {}, h('p', { class: 'sec' }, 'Preguntas del tutor'), h('ul', { class: 'wp-q' }, wp.questions.map((q) => h('li', {}, q)))) : null);
 }
