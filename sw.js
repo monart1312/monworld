@@ -1,5 +1,5 @@
 // MONWORLD service worker: la app abre sin conexión (los datos ya viven en IndexedDB).
-const CACHE = 'mw-v2.0.0';
+const CACHE = 'mw-v2.0.1';
 const SHELL = ['./', 'index.html', 'css/main.css', 'js/app.js', 'js/ui.js', 'js/model.js', 'js/logic.js', 'js/nlp.js', 'js/sync.js', 'js/store.js',
   'js/data.js', 'js/remote-supabase.js', 'js/views/hoy.js', 'js/views/calendario.js', 'js/views/proyectos.js', 'js/views/bandeja.js',
   'js/views/revision.js', 'js/views/task.js', 'js/views/capture.js', 'js/views/timegrid.js', 'js/views/rows.js', 'manifest.webmanifest', 'img/icon.svg'];

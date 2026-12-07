@@ -48,10 +48,25 @@ export async function startSync(session) {
   engine = new SyncEngine({ remote, storage: idbStorage(), tables: TABLES, autoFlush: true });
   await engine.init();
 
-  const catchUp = () => { engine.flush(); engine.pull(); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
-  addEventListener('online', catchUp);
-  addEventListener('focus', catchUp);
+  let lastCatch = 0;
+  const catchUp = (force) => {
+    if (!force && Date.now() - lastCatch < 1500) return; // evita dobles disparos
+    lastCatch = Date.now();
+    engine.flush(); engine.pull();
+    if (force) remote.reconnect(); // tras congelarse, el socket de tiempo real suele estar muerto
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(true); });
+  addEventListener('pageshow', () => catchUp(true));
+  addEventListener('online', () => catchUp(true));
+  addEventListener('focus', () => catchUp());
+  // iOS (app en pantalla de inicio) congela la página en segundo plano y sus eventos de visibilidad
+  // no siempre son fiables: detectamos el "salto de tiempo" al descongelarse y nos ponemos al día.
+  let tick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (now - tick > 15000) catchUp(true);
+    tick = now;
+  }, 5000);
   setInterval(() => { if (!document.hidden) catchUp(); }, FALLBACK_PULL_MS);
 
   engine.startRealtime();

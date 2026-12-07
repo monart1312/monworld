@@ -216,4 +216,27 @@ async function main() {
 }
 
 if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+// ---------- actualizaciones de la app ----------
+// Al volver a la app (o cada 10 min) comprueba si hay versión nueva publicada y, si no estás
+// escribiendo nada, recarga sola. Los cambios sin subir están guardados en el dispositivo: no se pierden.
+if (!DEMO) {
+  let seen = null, lastCheck = 0;
+  const check = async () => {
+    if (Date.now() - lastCheck < 20000) return;
+    lastCheck = Date.now();
+    try {
+      const r = await fetch('js/app.js', { method: 'HEAD', cache: 'no-store' });
+      const tag = r.headers.get('etag') || r.headers.get('last-modified');
+      if (!tag) return;
+      if (seen && tag !== seen && !document.querySelector('.sheet-wrap')) location.reload();
+      seen = tag;
+    } catch {}
+  };
+  check();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  addEventListener('pageshow', check);
+  addEventListener('focus', check);
+  setInterval(check, 10 * 60 * 1000);
+}
 main();
