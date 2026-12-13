@@ -126,3 +126,31 @@ export function levelFor(xp) {
   const cur = (lvl - 1) ** 2 * 100, next = lvl ** 2 * 100;
   return { lvl, pct: (xp - cur) / (next - cur), toNext: next - xp };
 }
+
+// ---------- AHORA: una sola siguiente acción ----------
+// open: tareas de hoy sin hacer · overdue: atrasadas de días anteriores · now: minutos desde 00:00
+// Devuelve { task, why, late, wrapped } o null si no hay nada. Si «Otra» ha saltado todas, vuelve al principio.
+const hm = (s) => { const [a, b] = s.split(':').map(Number); return a * 60 + (b || 0); };
+export function pickAhora(open, overdue, now, skip = new Set()) {
+  const order = (sk) => {
+    const o = open.filter((t) => !t.done && !sk.has(t.id));
+    const od = overdue.filter((t) => !t.done && !sk.has(t.id));
+    const end = (t) => hm(t.due_time) + (t.estimate_min || DEFAULT_TASK_MIN);
+    const cur = o.filter((t) => t.due_time && hm(t.due_time) <= now && end(t) > now);
+    if (cur.length) return { task: cur[0], why: 'En curso', late: false };
+    const late = o.filter((t) => t.due_time && end(t) <= now);
+    if (late.length) return { task: late[0], why: 'Se te ha pasado la hora', late: true };
+    const loose = [...o.filter((t) => !t.due_time), ...od].sort((a, b) => prioRank(a) - prioRank(b));
+    if (loose.length) { const isOld = !!od.includes(loose[0]); return { task: loose[0], why: isOld ? 'Atrasada' : 'Para hoy', late: isOld }; }
+    const next = o.filter((t) => t.due_time && hm(t.due_time) > now);
+    if (next.length) return { task: next[0], why: 'Siguiente · ' + next[0].due_time, late: false };
+    return null;
+  };
+  const r = order(skip);
+  if (r) return { ...r, wrapped: false };
+  const again = skip.size ? order(new Set()) : null;
+  return again ? { ...again, wrapped: true } : null;
+}
+
+// «Mañana» sin castigo: mueve a mañana (fecha local) y conserva la hora si la tenía.
+export const postponePatch = (t, today) => ({ due_date: addDaysISO(today, 1), list: null });

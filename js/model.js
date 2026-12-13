@@ -1,6 +1,6 @@
 // Consultas sobre los datos del motor. La lógica pura vive en logic.js (testeada).
 import { today, toMin, nowHM, mondayOf, addDays } from './ui.js';
-import { listOf, projectHealth, projectProgress, nextAction, occursOn, dayLoad, prioRank, levelFor, xpFor } from './logic.js';
+import { listOf, projectHealth, projectProgress, nextAction, occursOn, dayLoad, prioRank, levelFor, xpFor, pickAhora } from './logic.js';
 
 export function makeModel(engine) {
   const L = (t) => engine.list(t);
@@ -58,17 +58,8 @@ export function makeModel(engine) {
       return dayLoad(m.tasks(), m.events(), day, { target: tg.target_min || 600, max: tg.max_min || 720 });
     },
     ahora(skip = new Set()) {
-      const d = today(), now = toMin(nowHM());
-      const open = m.tasksOn(d).filter((t) => !t.done && !skip.has(t.id));
-      const started = open.filter((t) => t.due_time && toMin(t.due_time) <= now && toMin(t.due_time) + (t.estimate_min || 30) > now);
-      if (started.length) return { task: started[0], why: 'En curso' };
-      const late = open.filter((t) => t.due_time && toMin(t.due_time) + (t.estimate_min || 30) <= now);
-      const loose = [...open.filter((t) => !t.due_time), ...m.overdue(d).filter((t) => !skip.has(t.id))].sort(byPrio);
-      if (late.length) return { task: late[0], why: 'Se te ha pasado la hora' };
-      if (loose.length) return { task: loose[0], why: loose[0].due_date < d ? 'Atrasada' : 'Para hoy' };
-      const next = open.filter((t) => t.due_time && toMin(t.due_time) > now);
-      if (next.length) return { task: next[0], why: 'Siguiente · ' + next[0].due_time };
-      return null;
+      const d = today();
+      return pickAhora(m.tasksOn(d), m.overdue(d), toMin(nowHM()), skip);
     },
 
     // ---- proyectos ----
