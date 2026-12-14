@@ -1,6 +1,7 @@
 // HOY: plan del tutor, carga del día, AHORA, línea de tiempo y lo que queda sin hora.
-import { h, icon, today, addDays, longDate, fmtMin, AREAS } from '../ui.js';
+import { h, icon, today, addDays, longDate, fmtMin, AREAS, toast } from '../ui.js';
 import { app, toggleTask, render, go } from '../app.js';
+import { postponePatch } from '../logic.js';
 import { timeGrid, draggableTask } from './timegrid.js';
 import { taskRow, quickActions, emptyState } from './rows.js';
 import { openCapture } from './capture.js';
@@ -78,16 +79,25 @@ function loadBar(m, d) {
 
 function ahoraCard(m) {
   const pick = m.ahora(skip);
+  if (pick?.wrapped) skip.clear();
   if (!pick) return h('section', { class: 'ahora empty' }, h('p', { class: 'eyebrow' }, 'Ahora'), h('p', { class: 'ahora-title' }, 'Nada pendiente. Buen trabajo.'));
   const t = pick.task, p = t.project_id && m.project(t.project_id);
   return h('section', { class: 'ahora', style: { '--area': AREAS[t.area]?.color || 'var(--acid)' } },
     h('div', { class: 'min0' },
       h('p', { class: 'eyebrow' }, 'Ahora · ', pick.why),
+      pick.wrapped && h('p', { class: 'muted sm' }, 'Ya las has visto todas: empieza por esta.'),
       h('p', { class: 'ahora-title' }, t.name),
       h('p', { class: 'muted sm' }, [p && p.name, t.estimate_min && fmtMin(t.estimate_min), t.due_time].filter(Boolean).join(' · '))),
     h('div', { class: 'ahora-actions' },
       h('button', { class: 'btn primary', onclick: () => { skip.clear(); toggleTask(t); } }, '✓ Hecho'),
+      pick.late && h('button', { class: 'btn ghost', title: 'Pasarla a mañana a la misma hora', onclick: () => postpone(m, t) }, 'Mañana'),
       h('button', { class: 'btn ghost', onclick: () => { skip.add(t.id); render(); } }, 'Otra')));
+}
+
+async function postpone(m, t) {
+  const prev = { due_date: t.due_date, list: t.list ?? null };
+  await m.engine.update('mw_tasks', t.id, postponePatch(t, today()));
+  toast('Movida a mañana' + (t.due_time ? ' · ' + t.due_time : ''), { action: 'Deshacer', onAction: () => m.engine.update('mw_tasks', t.id, prev) });
 }
 
 function inboxNudge(m) {
