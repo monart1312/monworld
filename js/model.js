@@ -1,6 +1,6 @@
 // Consultas sobre los datos del motor. La lógica pura vive en logic.js (testeada).
 import { today, toMin, nowHM, mondayOf, addDays } from './ui.js';
-import { listOf, projectHealth, projectProgress, nextAction, occursOn, dayLoad, prioRank, levelFor, xpFor, pickAhora } from './logic.js';
+import { listOf, projectHealth, projectProgress, nextAction, occursOn, dayLoad, prioRank, levelFor, xpFor, pickAhora, streakOf } from './logic.js';
 
 export function makeModel(engine) {
   const L = (t) => engine.list(t);
@@ -72,10 +72,9 @@ export function makeModel(engine) {
     missions: (week = mondayOf(today())) => L('mw_missions').filter((x) => x.week === week).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
     doneOn: (day) => m.tasks().filter((t) => t.done && t.done_at && localDay(t.done_at) === day),
     streak() {
-      let d = today(), n = 0;
-      if (!m.doneOn(d).length) d = addDays(d, -1);
-      while (m.doneOn(d).length && n < 999) { n++; d = addDays(d, -1); }
-      return n;
+      const days = new Set();
+      for (const t of m.tasks()) if (t.done && t.done_at) days.add(localDay(t.done_at));
+      return streakOf(days, today());
     },
     xp() { return m.settings('game')?.xp || 0; },
     level() { return levelFor(m.xp()); },

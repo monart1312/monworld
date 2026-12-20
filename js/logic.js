@@ -154,3 +154,21 @@ export function pickAhora(open, overdue, now, skip = new Set()) {
 
 // «Mañana» sin castigo: mueve a mañana (fecha local) y conserva la hora si la tenía.
 export const postponePatch = (t, today) => ({ due_date: addDaysISO(today, 1), list: null });
+
+// ---------- racha sin castigo ----------
+// days: Set de fechas locales con alguna tarea hecha. Cuenta días activos seguidos hacia atrás:
+// · hoy sin hacer aún no la rompe · sábado y domingo ni la rompen ni suman si no hay hechas
+// · un solo día entre semana sin hacer se perdona; dos seguidos la cortan.
+export function streakOf(days, today) {
+  if (!days.size) return 0;
+  let d = days.has(today) ? today : addDaysISO(today, -1);
+  let n = 0, missed = false;
+  for (let i = 0; i < 400; i++, d = addDaysISO(d, -1)) {
+    if (days.has(d)) { n++; missed = false; continue; }
+    const wd = parse(d).getDay();
+    if (wd === 0 || wd === 6) continue;
+    if (missed) break;
+    missed = true;
+  }
+  return n;
+}
